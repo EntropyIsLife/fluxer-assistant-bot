@@ -44,7 +44,8 @@ function errorText(error: unknown): string {
 let botId: string | undefined;
 
 async function getBotId(client: BotClient): Promise<string> {
-  botId ??= (await client.api.users.getCurrent()).id;
+  // Not api.users.getCurrent(): it sends "%40me", which Fluxer rejects.
+  botId ??= ((await client.rest.get("/users/@me")) as { id: string }).id;
   return botId;
 }
 

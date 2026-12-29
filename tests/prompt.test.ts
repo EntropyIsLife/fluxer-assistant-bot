@@ -244,3 +244,37 @@ test("quoted text above the command becomes part of the question", () => {
     expect(moveQuoteAfterPrompt(text, "!")).toBe(text);
   }
 });
+
+test("a reply looks up the bot's own ID with an address Fluxer accepts", async () => {
+  const createMessage = mock(async (..._args: unknown[]) => undefined);
+  const get = mock(async (_route: string) => ({ id: "99" }));
+  const client = {
+    rest: { get },
+    api: {
+      channels: {
+        createMessage,
+        showTyping: async () => undefined,
+        getMessage: async () => ({
+          content: "hello",
+          author: { id: "7", username: "bob" },
+        }),
+      },
+    },
+  } as unknown as BotClient;
+  await execute(
+    client,
+    {
+      id: "m1",
+      channel_id: "c1",
+      content: "!prompt hi",
+      author: { id: "reply-user" },
+      message_reference: { type: 0, message_id: "m0" },
+    },
+    ["hi"],
+  );
+  expect(get.mock.calls[0]?.[0]).toBe("/users/@me");
+  // It got past the reply and as far as the (unreachable) test AI.
+  expect(createMessage.mock.calls[0]?.[1]).toMatchObject({
+    content: "The AI is offline right now. Please try again later.",
+  });
+});
