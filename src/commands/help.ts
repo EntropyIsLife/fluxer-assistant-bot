@@ -32,11 +32,20 @@ export const execute: Command["execute"] = async (
     "> `!blackjack standing` — View your blackjack win/loss record.\n\n";
   // If used in a server, DM the help text and leave a brief confirmation
   if (message.guild_id && message.author?.id) {
-    const dmChannel = await client.api.users.createDM(message.author.id);
-    const dm = dmChannel as { id: string };
-    await client.api.channels.createMessage(dm.id, {
-      content: helpText,
-    });
+    try {
+      const dmChannel = await client.api.users.createDM(message.author.id);
+      const dm = dmChannel as { id: string };
+      await client.api.channels.createMessage(dm.id, {
+        content: helpText,
+      });
+    } catch (error) {
+      console.error("Failed to DM help:", error);
+      await client.api.channels.createMessage(message.channel_id, {
+        content:
+          "I couldn't send you a DM. Please make sure your DMs are open and try again.",
+      });
+      return;
+    }
 
     const confirmation = await client.api.channels.createMessage(
       message.channel_id,

@@ -55,7 +55,10 @@ export async function execute(
   let fetched: { id: string }[];
   try {
     fetched = await client.api.channels.getMessages(message.channel_id, {
-      limit: count + 1,
+      // The command itself is removed separately: asking for count + 1 would
+      // go over the limit of 100 messages per request.
+      limit: count,
+      before: message.id,
     });
   } catch (error) {
     console.error("Failed to fetch messages:", error);
@@ -75,15 +78,21 @@ export async function execute(
     return;
   }
 
-  try {
-    // Delete messages one by one — the local API may not support bulk delete
-    await Promise.all(
-      messageIds.map((id) =>
-        client.api.channels.deleteMessage(message.channel_id, id),
-      ),
-    );
-  } catch (error) {
-    console.error("Failed to delete messages:", error);
+  // Delete messages one by one — the local API may not support bulk delete
+  const results = await Promise.allSettled(
+    messageIds.map((id) =>
+      client.api.channels.deleteMessage(message.channel_id, id),
+    ),
+  );
+  const purgedCount = results.filter((r) => r.status === "fulfilled").length;
+  const failedCount = results.length - purgedCount;
+  for (const result of results) {
+    if (result.status === "rejected") {
+      console.error("Failed to delete message:", result.reason);
+    }
+  }
+
+  if (purgedCount === 0) {
     await client.api.channels.createMessage(message.channel_id, {
       content:
         "Failed to delete messages. Make sure I have the **Manage Messages** permission.",
@@ -91,13 +100,18 @@ export async function execute(
     return;
   }
 
-  // Subtract 1 because the purge command itself is included
-  const purgedCount = messageIds.length - 1;
+  try {
+    await client.api.channels.deleteMessage(message.channel_id, message.id);
+  } catch {
+    // The command message may already be gone
+  }
 
   const confirmation = await client.api.channels.createMessage(
     message.channel_id,
     {
-      content: `${purgedCount} messages have been purged from chat history.`,
+      content:
+        `${purgedCount} message${purgedCount === 1 ? " has" : "s have"} been purged from chat history.` +
+        (failedCount > 0 ? ` ${failedCount} couldn't be deleted.` : ""),
     },
   );
 

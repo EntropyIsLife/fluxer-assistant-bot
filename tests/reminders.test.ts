@@ -20,6 +20,7 @@ mock.module("../src/data/reminders.js", () => ({
 }));
 
 const { execute } = await import("../src/commands/remind.js");
+const { execute: remindme } = await import("../src/commands/remindme.js");
 const { processDueReminders } = await import("../src/reminderScheduler.js");
 const { parseLeadingTime } = await import("../src/parseTime.js");
 
@@ -206,4 +207,20 @@ test("overlapping rounds never send twice", async () => {
   getDueReminders.mockResolvedValue([due()]);
   await Promise.all([processDueReminders(client), processDueReminders(client)]);
   expect(createMessage).toHaveBeenCalledTimes(1);
+});
+
+test("remindme reads the time only from the start and never pings", async () => {
+  const { client, last } = setup();
+  const send = (text: string) =>
+    remindme(client, createMessagePayload(), text.split(" "));
+  const before = Date.now();
+  await send("2h buy 3 sandwiches @everyone");
+  const saved = createReminder.mock.calls[0]?.[0] as Row;
+  expect(saved.message).toBe("buy 3 sandwiches @everyone");
+  const ms = (saved.remindAt as Date).getTime() - before;
+  expect(Math.round(ms / 1000)).toBe(7200);
+  expect(last().allowed_mentions).toEqual({ parse: [] });
+  await send("buy milk 2h");
+  expect(createReminder).toHaveBeenCalledTimes(1);
+  expect(last().content).toContain("Put the time first");
 });

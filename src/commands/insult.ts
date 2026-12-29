@@ -24,6 +24,7 @@ export const execute: Command["execute"] = async (
 
     await client.api.channels.createMessage(message.channel_id, {
       content: mention ? `${mention} ${data.insult}` : data.insult,
+      allowed_mentions: { parse: ["users"] as never[] },
     });
 
     try {

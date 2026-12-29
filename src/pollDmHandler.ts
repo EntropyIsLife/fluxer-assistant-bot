@@ -7,6 +7,10 @@ import {
 import { deleteSession, getSession, updateSession } from "./pollSession.js";
 import type { BotClient, MessageCreatePayload } from "./types/command.js";
 
+// Embed titles can hold 256 characters, including the icon.
+const MAX_QUESTION_LENGTH = 250;
+const MAX_OPTION_LENGTH = 200;
+
 // ── Number emojis for reaction-based voting ─────────────────────────
 
 const NUMBER_EMOJIS = [
@@ -85,6 +89,18 @@ export async function handlePollDM(
     // ── Step 1: collect question ──
     case "awaiting_question":
     case "editing_question": {
+      if (!text || text.length > MAX_QUESTION_LENGTH) {
+        await client.api.channels.createMessage(channelId, {
+          content: `Please enter a question of up to **${MAX_QUESTION_LENGTH}** characters.`,
+        });
+        return;
+      }
+      if (session.state === "editing_question" && session.options) {
+        // Only the title changes; keep the options they already entered.
+        updateSession(userId, { question: text, state: "preview" });
+        await sendPreview(client, channelId, text, session.options);
+        return;
+      }
       updateSession(userId, { question: text, state: "awaiting_options" });
       await client.api.channels.createMessage(channelId, {
         content:
@@ -119,24 +135,15 @@ export async function handlePollDM(
         return;
       }
 
+      if (options.some((o) => o.length > MAX_OPTION_LENGTH)) {
+        await client.api.channels.createMessage(channelId, {
+          content: `Each option can be up to **${MAX_OPTION_LENGTH}** characters. Please try again.`,
+        });
+        return;
+      }
+
       updateSession(userId, { options, state: "preview" });
-
-      // Show a preview embed
-      const embed = buildPollEmbed(session.question!, options);
-
-      await client.api.channels.createMessage(channelId, {
-        content: "Here's a preview of your poll:",
-        embeds: [embed] as never[],
-      });
-
-      await client.api.channels.createMessage(channelId, {
-        content:
-          "Does this look good?\n" +
-          "- Type **yes** to continue and select server channel\n" +
-          "- Type **1** to edit the poll title\n" +
-          "- Type **2** to edit the options\n" +
-          "- Type **3** to cancel",
-      });
+      await sendPreview(client, channelId, session.question ?? "", options);
       break;
     }
 
@@ -241,6 +248,26 @@ export async function handlePollDM(
       break;
     }
   }
+}
+
+async function sendPreview(
+  client: BotClient,
+  channelId: string,
+  question: string,
+  options: string[],
+) {
+  await client.api.channels.createMessage(channelId, {
+    content: "Here's a preview of your poll:",
+    embeds: [buildPollEmbed(question, options)] as never[],
+  });
+  await client.api.channels.createMessage(channelId, {
+    content:
+      "Does this look good?\n" +
+      "- Type **yes** to continue and select server channel\n" +
+      "- Type **1** to edit the poll title\n" +
+      "- Type **2** to edit the options\n" +
+      "- Type **3** to cancel",
+  });
 }
 
 // ── Helpers ─────────────────────────────────────────────────────────

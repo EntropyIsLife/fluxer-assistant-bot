@@ -81,6 +81,8 @@ export const execute: Command["execute"] = async (
 
     await client.api.channels.createMessage(message.channel_id, {
       content,
+      // Reddit text must never ping anyone here.
+      allowed_mentions: { parse: [] },
     });
 
     try {

@@ -205,3 +205,26 @@ test("closepoll still closes if the poll message was deleted", async () => {
   await closepoll(client, createMessagePayload({ guild_id: "g" }), []);
   expect(lastText()).toContain("Poll closed");
 });
+
+test("editing the title keeps the options", async () => {
+  const { client } = setup();
+  startPoll("g");
+  await handlePollDM(client, dm("1"));
+  await handlePollDM(client, dm("New title"));
+  expect(getSession("user-1")).toMatchObject({
+    question: "New title",
+    options: ["a", "b"],
+    state: "preview",
+  });
+});
+
+test("questions and options that are too long are refused", async () => {
+  const { client, lastText } = setup();
+  createSession("user-1", "g");
+  await handlePollDM(client, dm("x".repeat(251)));
+  expect(lastText()).toContain("up to **250**");
+  await handlePollDM(client, dm("Q?"));
+  await handlePollDM(client, dm(`a, ${"x".repeat(201)}`));
+  expect(lastText()).toContain("up to **200**");
+  expect(getSession("user-1")?.state).toBe("awaiting_options");
+});

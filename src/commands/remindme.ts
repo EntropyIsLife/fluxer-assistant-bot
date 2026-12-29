@@ -3,7 +3,7 @@ import {
   createReminder,
   getUserReminders,
 } from "../data/reminders.js";
-import { parseTime } from "../parseTime.js";
+import { parseLeadingTime } from "../parseTime.js";
 import {
   MAX_ACTIVE_REMINDERS,
   MAX_DURATION_MS,
@@ -87,16 +87,16 @@ export const execute: Command["execute"] = async (
     return;
   }
 
-  // Try to parse time from the beginning of the args
-  const durationMs = parseTime(args.join(" "));
-  if (!durationMs) {
+  const parsed = parseLeadingTime(args.join(" "));
+  if (!parsed) {
     await client.api.channels.createMessage(message.channel_id, {
       content:
-        "I couldn't understand that time format.\n" +
+        "I couldn't find a time at the start. Put the time first, then the message.\n" +
         "**Examples:** `30m`, `2h`, `1d12h`, `1w`, `2 hours 30 minutes`",
     });
     return;
   }
+  const { durationMs, rest } = parsed;
 
   if (durationMs < MIN_DURATION_MS) {
     await client.api.channels.createMessage(message.channel_id, {
@@ -112,11 +112,7 @@ export const execute: Command["execute"] = async (
     return;
   }
 
-  // Extract the message part (everything after the time tokens)
-  const timeTokenRegex =
-    /(\d+)\s*(s|sec|seconds?|m|min|minutes?|h|hrs?|hours?|d|days?|w|weeks?)/gi;
-  const reminderMessage =
-    args.join(" ").replace(timeTokenRegex, "").trim() || "No message set";
+  const reminderMessage = rest || "No message set";
 
   if (reminderMessage.length > MAX_MESSAGE_LENGTH) {
     await client.api.channels.createMessage(message.channel_id, {
@@ -149,5 +145,6 @@ export const execute: Command["execute"] = async (
       `Got it! I'll remind you <t:${timestamp}:R> (<t:${timestamp}:f>).\n` +
       `**Message:** ${reminderMessage}\n` +
       `**ID:** ${reminder.id}`,
+    allowed_mentions: { parse: [] },
   });
 };

@@ -80,6 +80,7 @@ async function purgeAllMessages(
   channelId: string,
 ): Promise<void> {
   let deleted = 0;
+  let before: string | undefined;
 
   // Loop until there are no more messages to fetch
   for (;;) {
@@ -87,6 +88,9 @@ async function purgeAllMessages(
     try {
       messages = await client.api.channels.getMessages(channelId, {
         limit: FETCH_LIMIT,
+        // Always move on to older messages, so one that can't be deleted
+        // doesn't get fetched again forever.
+        ...(before ? { before } : {}),
       });
     } catch (error) {
       console.error("Failed to fetch messages during purge all:", error);
@@ -94,6 +98,10 @@ async function purgeAllMessages(
     }
 
     if (messages.length === 0) break;
+    before = messages.reduce(
+      (oldest, m) => (BigInt(m.id) < BigInt(oldest) ? m.id : oldest),
+      messages[0].id,
+    );
 
     for (const msg of messages) {
       try {
