@@ -21,6 +21,8 @@ export interface AiAnswer {
 export interface LoadedModel {
   id: string;
   vision: boolean;
+  /** Whether its thinking step can be turned off. */
+  canSkipThinking: boolean;
 }
 
 export interface CompletionRequest {
@@ -28,7 +30,10 @@ export interface CompletionRequest {
   messages: ChatMessage[];
   /** Pictures as data addresses, shown with the last message. */
   images?: string[];
-  search: "none" | "auto" | "required";
+  /** Let the AI ask for a web search instead of answering. */
+  offerSearch?: boolean;
+  /** Much faster; only for models that allow it. */
+  skipThinking?: boolean;
   signal: AbortSignal;
   baseUrl?: string;
 }
@@ -100,13 +105,22 @@ export async function getLoadedModel(
     models?: {
       type?: string;
       loaded_instances?: { id: string }[];
-      capabilities?: { vision?: boolean };
+      capabilities?: {
+        vision?: boolean;
+        reasoning?: { allowed_options?: string[] };
+      };
     }[];
   };
   for (const model of models) {
     const id = model.loaded_instances?.[0]?.id;
     if (id && model.type === "llm") {
-      return { id, vision: model.capabilities?.vision ?? false };
+      return {
+        id,
+        vision: model.capabilities?.vision ?? false,
+        canSkipThinking:
+          model.capabilities?.reasoning?.allowed_options?.includes("off") ??
+          false,
+      };
     }
   }
   throw new AiError("no-model");
@@ -134,7 +148,8 @@ export async function complete({
   model,
   messages,
   images = [],
-  search,
+  offerSearch = false,
+  skipThinking = false,
   signal,
   baseUrl = AI_BASE_URL,
 }: CompletionRequest): Promise<Completion> {
@@ -157,9 +172,8 @@ export async function complete({
         model,
         messages: withImages,
         stream: false,
-        ...(search === "none"
-          ? {}
-          : { tools: [SEARCH_TOOL], tool_choice: search }),
+        ...(offerSearch ? { tools: [SEARCH_TOOL], tool_choice: "auto" } : {}),
+        ...(skipThinking ? { reasoning_effort: "none" } : {}),
       }),
       signal,
     });
@@ -174,14 +188,13 @@ export async function complete({
     };
     const reply = data.choices?.[0]?.message;
     const text = stripThinking(reply?.content ?? "");
-    const queries =
-      search === "none"
-        ? []
-        : (reply?.tool_calls ?? [])
-            .filter((call) => call.function?.name === "web_search")
-            .map((call) => readQuery(call.function?.arguments))
-            .filter(Boolean);
-    if (!text && queries.length === 0 && search !== "required") {
+    const queries = offerSearch
+      ? (reply?.tool_calls ?? [])
+          .filter((call) => call.function?.name === "web_search")
+          .map((call) => readQuery(call.function?.arguments))
+          .filter(Boolean)
+      : [];
+    if (!text && queries.length === 0) {
       throw new AiError("failed", "The model gave an empty answer");
     }
     const input = data.usage?.prompt_tokens;

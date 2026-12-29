@@ -1,6 +1,7 @@
 import {
   type AiAnswer,
   type ChatMessage,
+  type Completion,
   complete,
   type LoadedModel,
 } from "./aiClient.js";
@@ -14,6 +15,7 @@ import {
 
 const MAX_QUERIES = 2;
 const ANSWER_TIMEOUT_MS = 4 * 60_000;
+const QUERY_TIMEOUT_MS = 20_000;
 
 export interface PromptRequest {
   model: LoadedModel;
@@ -60,29 +62,68 @@ export function buildSystemPrompt(
   );
 }
 
+/**
+ * Asks only for a search phrase. LM Studio doesn't reliably support forcing a
+ * tool: the AI may write a complete answer from memory first, which is slow.
+ */
+async function writeQuery(
+  { model, turns, images, question }: PromptRequest,
+  signal: AbortSignal,
+  baseUrl?: string,
+): Promise<Completion> {
+  const fallback = question.replace(/\s+/g, " ").slice(0, 200);
+  try {
+    const result = await complete({
+      model: model.id,
+      messages: [
+        {
+          role: "system",
+          content:
+            "Write one short web search query that would help answer the last message. " +
+            `Reply with only the query. Today is ${new Date().toISOString().slice(0, 10)}.`,
+        },
+        ...turns,
+      ],
+      images,
+      skipThinking: model.canSkipThinking,
+      signal: AbortSignal.any([signal, AbortSignal.timeout(QUERY_TIMEOUT_MS)]),
+      baseUrl,
+    });
+    const query = (result.text.split("\n")[0] ?? "")
+      .replace(/^["'`]+|["'`]+$/g, "")
+      .trim()
+      .slice(0, 200);
+    return { ...result, queries: [query || fallback] };
+  } catch (error) {
+    console.error("Couldn't get a search query from the AI:", error);
+    return { text: "", queries: [fallback] };
+  }
+}
+
 export async function answerPrompt(
-  { model, turns, images, forceSearch, question }: PromptRequest,
+  request: PromptRequest,
   searchUrl = SEARCH_URL,
   aiUrl?: string,
 ): Promise<AiAnswer> {
+  const { model, turns, images, forceSearch } = request;
   const signal = AbortSignal.timeout(ANSWER_TIMEOUT_MS);
   const system = (search: SearchState): ChatMessage => ({
     role: "system",
     content: buildSystemPrompt(model.vision, search),
   });
 
-  const first = await complete({
-    model: model.id,
-    messages: [system(searchUrl ? "available" : "off"), ...turns],
-    images,
-    search: !searchUrl ? "none" : forceSearch ? "required" : "auto",
-    signal,
-    baseUrl: aiUrl,
-  });
+  const first =
+    searchUrl && forceSearch
+      ? await writeQuery(request, signal, aiUrl)
+      : await complete({
+          model: model.id,
+          messages: [system(searchUrl ? "available" : "off"), ...turns],
+          images,
+          offerSearch: Boolean(searchUrl),
+          signal,
+          baseUrl: aiUrl,
+        });
   const queries = [...new Set(first.queries)].slice(0, MAX_QUERIES);
-  if (searchUrl && forceSearch && queries.length === 0) {
-    queries.push(question.slice(0, 200));
-  }
   if (queries.length === 0) {
     return { text: first.text, model: model.id, tokens: first.tokens };
   }
@@ -119,7 +160,8 @@ export async function answerPrompt(
       },
     ],
     images,
-    search: "none",
+    // Summing up results is quick work; thinking made it several times slower.
+    skipThinking: model.canSkipThinking,
     signal,
     baseUrl: aiUrl,
   });

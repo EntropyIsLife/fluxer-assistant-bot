@@ -29,6 +29,7 @@ let asked: {
   messages: ChatMessage[];
   tools?: unknown[];
   tool_choice?: string;
+  reasoning_effort?: string;
 }[] = [];
 let query: string | null = null;
 let searchWorks = true;
@@ -61,7 +62,10 @@ const server = Bun.serve({
           {
             type: "llm",
             loaded_instances: loaded ? [{ id: "mine" }] : [],
-            capabilities: { vision: true },
+            capabilities: {
+              vision: true,
+              reasoning: { allowed_options: ["off", "on"] },
+            },
           },
         ],
       });
@@ -111,12 +115,15 @@ const hi: ChatMessage[] = [{ role: "user", content: "yo" }];
 
 test("finds the loaded chat model and hides its thinking", async () => {
   answer = "<think>hmm</think>\n\nHi";
-  expect(await getLoadedModel(url)).toEqual({ id: "mine", vision: true });
+  expect(await getLoadedModel(url)).toEqual({
+    id: "mine",
+    vision: true,
+    canSkipThinking: true,
+  });
   expect(
     await complete({
       model: "mine",
       messages: hi,
-      search: "none",
       signal,
       baseUrl: url,
     }),
@@ -138,7 +145,7 @@ test("reports an unreachable AI as offline", async () => {
 });
 
 const request = {
-  model: { id: "mine", vision: true },
+  model: { id: "mine", vision: true, canSkipThinking: true },
   turns: hi,
   images: [],
   forceSearch: false,
@@ -154,6 +161,7 @@ test("answers directly when no search is needed", async () => {
   });
   expect(asked).toHaveLength(1);
   expect(asked[0]?.tool_choice).toBe("auto");
+  expect(asked[0]?.reasoning_effort).toBeUndefined();
 });
 
 test("searches when the AI asks, then answers without the tool", async () => {
@@ -175,13 +183,17 @@ test("searches when the AI asks, then answers without the tool", async () => {
 
 test("!prompt search always searches, and survives a broken search", async () => {
   searchWorks = false;
+  answer = '"pasta recipe"\nextra';
   const result = await answerPrompt(
     { ...request, forceSearch: true },
     root,
     url,
   );
-  expect(asked[0]?.tool_choice).toBe("required");
-  expect(result.searches).toEqual(["yo"]);
+  // First only a search phrase, without the slow thinking step.
+  expect(asked[0]?.tools).toBeUndefined();
+  expect(asked[0]?.reasoning_effort).toBe("none");
+  expect(asked[1]?.reasoning_effort).toBe("none");
+  expect(result.searches).toEqual(["pasta recipe"]);
   expect(asked[1]?.messages.at(-1)?.content).toContain("isn't working");
 });
 
