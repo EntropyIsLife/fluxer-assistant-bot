@@ -1,10 +1,6 @@
-import {
-  AiError,
-  type AiErrorReason,
-  askAi,
-  getLoadedModel,
-} from "../aiClient.js";
-import { AI_BASE_URL } from "../config.js";
+import { AiError, type AiErrorReason, getLoadedModel } from "../aiClient.js";
+import { AI_BASE_URL, SEARCH_URL } from "../config.js";
+import { answerPrompt } from "../promptAnswer.js";
 import {
   buildMessages,
   type ChainMessage,
@@ -14,6 +10,7 @@ import {
   type QuotedMessage,
   stripCommand,
 } from "../promptContext.js";
+import { findImages, loadImage, MAX_IMAGES } from "../promptImages.js";
 import { getQueueDenial, runQueued } from "../promptQueue.js";
 import type { BotClient, Command } from "../types/command.js";
 
@@ -25,7 +22,8 @@ export const name: Command["name"] = "prompt";
 const USAGE =
   "**Usage:**\n" +
   "`!prompt <question>` — Ask the AI something\n" +
-  "Reply to a message with `!prompt <question>` to ask about it, or to one of the AI's answers to continue the conversation\n" +
+  "Reply to a message with `!prompt <question>` to ask about it, or to one of the AI's answers to continue the conversation. It can see pictures too\n" +
+  "`!prompt search <question>` — Make it search the web first\n" +
   "`!prompt model` — See which model is running";
 
 const ERROR_TEXT: Record<AiErrorReason, string> = {
@@ -62,6 +60,7 @@ async function loadReplyChain(
       const item = await client.api.channels.getMessage(channelId, nextId);
       chain.push({
         content: describeMessage(item as QuotedMessage),
+        images: findImages(item as QuotedMessage),
         authorId: item.author.id,
         authorName: item.author.global_name || item.author.username,
       });
@@ -75,6 +74,17 @@ async function loadReplyChain(
     }
   }
   return chain;
+}
+
+/** Newest first. A picture that won't load is skipped. */
+async function loadImages(addresses: string[]): Promise<string[]> {
+  const unique = [...new Set(addresses)].slice(0, MAX_IMAGES);
+  const loaded = await Promise.allSettled(unique.map((url) => loadImage(url)));
+  return loaded.flatMap((outcome) => {
+    if (outcome.status === "fulfilled") return [outcome.value];
+    console.error("Failed to load a picture for the AI:", outcome.reason);
+    return [];
+  });
 }
 
 function startTyping(client: BotClient, channelId: string): () => void {
@@ -122,7 +132,7 @@ export const execute: Command["execute"] = async (
 
   if (args.length === 1 && args[0]?.toLowerCase() === "model") {
     try {
-      await say(`Running model: \`${await getLoadedModel()}\``);
+      await say(`Running model: \`${(await getLoadedModel()).id}\``);
     } catch (error) {
       console.error("Failed to look up the AI model:", error);
       await say(errorText(error));
@@ -132,13 +142,20 @@ export const execute: Command["execute"] = async (
 
   const reference = message.message_reference;
   const repliedToId = reference?.type ? undefined : reference?.message_id;
-  const question = args.length > 0 ? stripCommand(message.content).trim() : "";
-  if (!question && !repliedToId) {
+  let question = args.length > 0 ? stripCommand(message.content).trim() : "";
+  const forceSearch = args[0]?.toLowerCase() === "search";
+  if (forceSearch) question = question.replace(/^search\s*/i, "");
+  const ownImages = findImages(message as QuotedMessage);
+  if (!question && !repliedToId && (forceSearch || ownImages.length === 0)) {
     await say(USAGE);
     return;
   }
   if (question.length > MAX_QUESTION_LENGTH) {
     await say(`That's too long (max ${MAX_QUESTION_LENGTH} characters).`);
+    return;
+  }
+  if (forceSearch && !SEARCH_URL) {
+    await say("Web search isn't set up on this bot.");
     return;
   }
   const denial = getQueueDenial(userId);
@@ -159,27 +176,34 @@ export const execute: Command["execute"] = async (
         global_name?: string | null;
         username?: string;
       };
-      const system =
-        "You are a helpful assistant in a small group chat. " +
-        "Messages from people start with their name; don't start yours with one. " +
-        "Keep answers short unless asked for detail. Markdown is supported. " +
-        "You have no tools: you can't search the web, open links, see images or files, " +
-        "run code, or take actions in the chat. You only see the messages given here. " +
-        "If asked about your tools or abilities, say so plainly. " +
-        "If something needs current information or you aren't sure, say that instead of guessing. " +
-        `Today is ${new Date().toISOString().slice(0, 10)}.`;
-      return askAi(
-        buildMessages(
-          system,
-          chain,
-          {
-            content: question || "Please respond to the message above.",
-            authorId: userId,
-            authorName: author.global_name || author.username || "User",
-          },
-          chain.length > 0 ? await getBotId(client) : undefined,
-        ),
+      const asked =
+        question ||
+        (repliedToId
+          ? "Please respond to the message above."
+          : "Please respond to this picture.");
+      const turns = buildMessages(
+        chain,
+        {
+          content: asked,
+          authorId: userId,
+          authorName: author.global_name || author.username || "User",
+        },
+        chain.length > 0 ? await getBotId(client) : undefined,
       );
+      const model = await getLoadedModel();
+      const images = model.vision
+        ? await loadImages([
+            ...ownImages,
+            ...chain.flatMap((item) => item.images ?? []),
+          ])
+        : [];
+      return answerPrompt({
+        model,
+        turns,
+        images,
+        forceSearch,
+        question: question || chain[0]?.content || asked,
+      });
     });
     await reply(formatAnswer(answer));
   } catch (error) {

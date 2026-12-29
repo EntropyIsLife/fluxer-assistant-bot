@@ -8,3 +8,4 @@ process.env.COMMAND_PREFIX = "!";
 process.env.INSTANCE_ID = "";
 process.env.AI_BASE_URL = "http://ai.invalid/v1";
 process.env.AI_API_KEY = "";
+process.env.SEARCH_URL = "";

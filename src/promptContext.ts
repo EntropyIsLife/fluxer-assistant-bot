@@ -8,17 +8,25 @@ export interface ChainMessage {
   content: string;
   authorId: string;
   authorName: string;
+  images?: string[];
 }
 
 interface MessageBody {
   content?: string | null;
   embeds?: {
+    type?: string;
+    image?: { proxy_url?: string } | null;
+    thumbnail?: { proxy_url?: string } | null;
     author?: { name?: string } | null;
     title?: string | null;
     description?: string | null;
     fields?: { name: string; value: string }[] | null;
   }[];
-  attachments?: { filename?: string }[];
+  attachments?: {
+    filename?: string;
+    content_type?: string | null;
+    proxy_url?: string;
+  }[];
 }
 
 export interface QuotedMessage extends MessageBody {
@@ -35,8 +43,10 @@ function describeBody(body: MessageBody): string[] {
       embed.description,
       ...(embed.fields ?? []).map((field) => `${field.name}: ${field.value}`),
     ]),
-    ...(body.attachments ?? []).map(
-      (file) => `[attached file, not visible to you: ${file.filename}]`,
+    ...(body.attachments ?? []).map((file) =>
+      file.content_type?.startsWith("image/")
+        ? `[picture: ${file.filename}]`
+        : `[attached file you can't open: ${file.filename}]`,
     ),
   ].filter((part): part is string => Boolean(part?.trim()));
 }
@@ -73,17 +83,33 @@ export function stripCommand(content: string): string {
 }
 
 /** The answer as posted, with the model and token count underneath. */
-export function formatAnswer({ text, model, tokens }: AiAnswer): string {
+export function formatAnswer({
+  text,
+  model,
+  tokens,
+  searches,
+  sources,
+}: AiAnswer): string {
   const count = (n: number) => n.toLocaleString("en-US");
   const usage = tokens
     ? ` · ${count(tokens.input + tokens.output)} tokens (${count(tokens.input)} in, ${count(tokens.output)} out)`
     : "";
-  return `${text}\n\n-# Answered by: ${model}${usage}`;
+  const lines = [
+    sources ? `-# ${sources}` : "",
+    searches
+      ? `-# Searched the web: ${searches.join(" · ").replace(/\s+/g, " ")}`
+      : "",
+    `-# Answered by: ${model}${usage}`,
+  ].filter(Boolean);
+  return `${text}\n\n${lines.join("\n")}`;
 }
 
-/** Removes that line again, so the AI doesn't start copying it. */
+/** Removes those lines again, so the AI doesn't start copying it. */
 export function stripFooter(content: string): string {
-  return content.replace(/\s*\n-# Answered by: [^\n]*$/, "");
+  return content.replace(
+    /(?:\s*\n-# (?:Sources|Top results|Searched the web|Answered by): [^\n]*)+$/,
+    "",
+  );
 }
 
 /**
@@ -92,7 +118,6 @@ export function stripFooter(content: string): string {
  * with the user, so neighbouring messages from people are merged.
  */
 export function buildMessages(
-  system: string,
   chain: ChainMessage[],
   question: ChainMessage,
   botId: string | undefined,
@@ -127,5 +152,5 @@ export function buildMessages(
     if (last?.role === turn.role) last.content += `\n\n${turn.content}`;
     else merged.push({ ...turn });
   }
-  return [{ role: "system", content: system }, ...merged];
+  return merged;
 }

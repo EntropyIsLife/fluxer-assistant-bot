@@ -18,7 +18,8 @@ Fluxer is a Discord-compatible community platform. This repo contains a small bo
 -  !pasta add — Use as a reply to save that message to the list.
 -  !pasta list — See what's saved.
 -  !pasta remove <id> — Remove one you added. Admins can remove any.
--  !prompt <question> — Ask a local AI running in LM Studio. Use it as a reply to include that message, or to continue from an answer. Only the question and the messages in that reply chain are sent. Uses whichever model is loaded, and shows its name and the tokens used under each answer.
+-  !prompt <question> — Ask a local AI running in LM Studio. Use it as a reply to include that message, or to continue from an answer. Only the question and the messages in that reply chain are sent, with up to 3 pictures if the model can see them (GIFs as one still frame). The AI can search the web when it needs to. Uses whichever model is loaded, and shows its name and the tokens used under each answer.
+-  !prompt search <question> — Make it search the web before answering.
 -  !prompt model — See which model is running.
 -  !purge <number> — Delete the specified number of messages from the channel (max 100). Admins only.
 
@@ -55,6 +56,8 @@ Create a `.env` file based on `.env.example`.
 | `API_BASE_URL` | Yes, for Fluxer | API address without the version, e.g. `https://chat.example.com/api` |
 | `FLUXER_LOCAL_DOMAIN` | No | Your Fluxer domain, if Fluxer runs on the same machine as the bot |
 | `AI_BASE_URL` | For `!prompt` | LM Studio address, e.g. `http://192.168.0.10:1234/v1`. The bot must be able to reach it over the network |
+| `SEARCH_URL` | No | SearXNG address for web searches. Compose sets it to the included `searxng` service, which only the bot can reach. Searches are sent to public search engines |
+| `SEARXNG_SECRET` | No | Any random text for SearXNG, e.g. from `openssl rand -hex 32` |
 | `AI_API_KEY` | No | LM Studio API token, if you turned on authentication there |
 
 ## Server Updater

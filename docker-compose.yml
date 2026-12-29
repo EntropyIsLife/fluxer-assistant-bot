@@ -6,6 +6,8 @@ services:
     container_name: fluxer-bot
     restart: unless-stopped
     command: ["sh", "-c", "bunx prisma migrate deploy && bun src/index.ts"]
+    environment:
+      SEARCH_URL: http://searxng:8080
     depends_on:
       postgres:
         condition: service_healthy
@@ -13,6 +15,16 @@ services:
       # When Fluxer runs on this same machine, reach its domain directly instead
       # of through the public IP (which needs NAT reflection on the router).
       - "${FLUXER_LOCAL_DOMAIN:-fluxer.invalid}:host-gateway"
+
+  # Web search for !prompt. No ports are published: only the bot can reach it.
+  searxng:
+    image: searxng/searxng:latest
+    container_name: fluxer-searxng
+    restart: unless-stopped
+    environment:
+      SEARXNG_SECRET: "${SEARXNG_SECRET:-change-me-internal-only}"
+    volumes:
+      - ./searxng/settings.yml:/etc/searxng/settings.yml:ro
 
   postgres:
     image: postgres:16-alpine

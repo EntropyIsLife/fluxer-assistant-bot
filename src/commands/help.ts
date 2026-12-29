@@ -30,6 +30,8 @@ export const execute: Command["execute"] = async (
     "> `!pasta remove <id>` — Remove one you added (admins can remove any).\n\n" +
     "`!prompt <question>` — Ask the AI something. Can be used in a server channel or DM.\n" +
     "> Reply to a message with `!prompt <question>` — Ask about that message, or continue from one of the AI's answers.\n" +
+    "> It can see pictures and GIFs (one still frame), and searches the web when it needs to.\n" +
+    "> `!prompt search <question>` — Make it search the web first.\n" +
     "> `!prompt model` — See which AI model is running.\n\n" +
     "`!purge <number>` — Delete the specified number of messages from the channel (max 100). Admins only.\n" +
     "> `!purge all` — Delete **all** messages in the channel (requires double confirmation). Admins only.\n\n" +

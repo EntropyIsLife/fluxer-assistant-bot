@@ -1,0 +1,14 @@
+# SearXNG settings for the bot's web search. Only the bot can reach it.
+use_default_settings: true
+general:
+  instance_name: "fluxer-bot search"
+server:
+  # Overridden by SEARXNG_SECRET when that is set.
+  secret_key: "change-me-internal-only"
+  limiter: false
+  image_proxy: false
+search:
+  safe_search: 1
+  formats:
+    - html
+    - json

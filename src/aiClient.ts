@@ -1,7 +1,6 @@
 import { AI_API_KEY, AI_BASE_URL } from "./config.js";
 
 const CONNECT_TIMEOUT_MS = 5_000;
-const ANSWER_TIMEOUT_MS = 4 * 60_000;
 
 export interface ChatMessage {
   role: "system" | "user" | "assistant";
@@ -13,7 +12,48 @@ export interface AiAnswer {
   model: string;
   /** Missing if LM Studio didn't report it. */
   tokens?: { input: number; output: number };
+  /** What was searched for on the web, if anything. */
+  searches?: string[];
+  /** Ready-made line of links to the search results. */
+  sources?: string;
 }
+
+export interface LoadedModel {
+  id: string;
+  vision: boolean;
+}
+
+export interface CompletionRequest {
+  model: string;
+  messages: ChatMessage[];
+  /** Pictures as data addresses, shown with the last message. */
+  images?: string[];
+  search: "none" | "auto" | "required";
+  signal: AbortSignal;
+  baseUrl?: string;
+}
+
+export interface Completion {
+  /** Empty only if the AI asked for a search. */
+  text: string;
+  queries: string[];
+  tokens?: { input: number; output: number };
+}
+
+const SEARCH_TOOL = {
+  type: "function",
+  function: {
+    name: "web_search",
+    description: "Search the web for current or uncertain information.",
+    parameters: {
+      type: "object",
+      properties: {
+        query: { type: "string", description: "What to search for" },
+      },
+      required: ["query"],
+    },
+  },
+};
 
 export type AiErrorReason = "offline" | "no-model" | "timeout" | "failed";
 
@@ -44,7 +84,9 @@ async function readJson(response: Response): Promise<unknown> {
  * The model that is loaded in LM Studio right now. Asking for any other model
  * could make LM Studio load it, so never guess a name.
  */
-export async function getLoadedModel(baseUrl = AI_BASE_URL): Promise<string> {
+export async function getLoadedModel(
+  baseUrl = AI_BASE_URL,
+): Promise<LoadedModel> {
   let response: Response;
   try {
     response = await fetch(new URL("/api/v1/models", baseUrl), {
@@ -55,11 +97,17 @@ export async function getLoadedModel(baseUrl = AI_BASE_URL): Promise<string> {
     throw new AiError("offline", String(error));
   }
   const { models = [] } = (await readJson(response)) as {
-    models?: { type?: string; loaded_instances?: { id: string }[] }[];
+    models?: {
+      type?: string;
+      loaded_instances?: { id: string }[];
+      capabilities?: { vision?: boolean };
+    }[];
   };
   for (const model of models) {
     const id = model.loaded_instances?.[0]?.id;
-    if (id && model.type === "llm") return id;
+    if (id && model.type === "llm") {
+      return { id, vision: model.capabilities?.vision ?? false };
+    }
   }
   throw new AiError("no-model");
 }
@@ -73,29 +121,74 @@ export function stripThinking(text: string): string {
     .trim();
 }
 
-export async function askAi(
-  messages: ChatMessage[],
+function readQuery(args: string | undefined): string {
+  try {
+    const { query } = JSON.parse(args ?? "") as { query?: unknown };
+    return typeof query === "string" ? query.trim().slice(0, 200) : "";
+  } catch {
+    return "";
+  }
+}
+
+export async function complete({
+  model,
+  messages,
+  images = [],
+  search,
+  signal,
   baseUrl = AI_BASE_URL,
-): Promise<AiAnswer> {
-  const model = await getLoadedModel(baseUrl);
+}: CompletionRequest): Promise<Completion> {
+  const withImages = messages.map((message, i) =>
+    images.length > 0 && i === messages.length - 1
+      ? {
+          role: message.role,
+          content: [
+            { type: "text", text: message.content },
+            ...images.map((url) => ({ type: "image_url", image_url: { url } })),
+          ],
+        }
+      : message,
+  );
   try {
     const response = await fetch(`${baseUrl}/chat/completions`, {
       method: "POST",
       headers,
-      body: JSON.stringify({ model, messages, stream: false }),
-      signal: AbortSignal.timeout(ANSWER_TIMEOUT_MS),
+      body: JSON.stringify({
+        model,
+        messages: withImages,
+        stream: false,
+        ...(search === "none"
+          ? {}
+          : { tools: [SEARCH_TOOL], tool_choice: search }),
+      }),
+      signal,
     });
     const data = (await readJson(response)) as {
-      choices?: { message?: { content?: string | null } }[];
+      choices?: {
+        message?: {
+          content?: string | null;
+          tool_calls?: { function?: { name?: string; arguments?: string } }[];
+        };
+      }[];
       usage?: { prompt_tokens?: number; completion_tokens?: number };
     };
-    const text = stripThinking(data.choices?.[0]?.message?.content ?? "");
-    if (!text) throw new AiError("failed", "The model gave an empty answer");
+    const reply = data.choices?.[0]?.message;
+    const text = stripThinking(reply?.content ?? "");
+    const queries =
+      search === "none"
+        ? []
+        : (reply?.tool_calls ?? [])
+            .filter((call) => call.function?.name === "web_search")
+            .map((call) => readQuery(call.function?.arguments))
+            .filter(Boolean);
+    if (!text && queries.length === 0 && search !== "required") {
+      throw new AiError("failed", "The model gave an empty answer");
+    }
     const input = data.usage?.prompt_tokens;
     const output = data.usage?.completion_tokens;
     return {
       text,
-      model,
+      queries,
       tokens:
         input !== undefined && output !== undefined
           ? { input, output }

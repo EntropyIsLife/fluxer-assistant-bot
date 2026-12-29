@@ -70,3 +70,5 @@ if (PEERS.size === 0) {
 export const AI_BASE_URL = (process.env.AI_BASE_URL || "").replace(/\/+$/, "");
 /** Only needed if authentication is turned on in LM Studio. */
 export const AI_API_KEY = process.env.AI_API_KEY || "";
+/** SearXNG address. Without it, the AI can't search the web. */
+export const SEARCH_URL = process.env.SEARCH_URL || "";
