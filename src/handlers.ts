@@ -10,6 +10,7 @@ import {
 } from "./pollReaction.js";
 import { getSession } from "./pollSession.js";
 import { normalizePrefix } from "./prefix.js";
+import { moveQuoteAfterPrompt } from "./promptContext.js";
 import { handlePurgeReply } from "./purgeAllHandler.js";
 import { getPurgeSession } from "./purgeSession.js";
 import { handleSyncDM } from "./syncDmHandler.js";
@@ -101,6 +102,7 @@ export async function registerHandlers(client: Client): Promise<void> {
     const guildPrefix = guildId ? await getGuildPrefix(guildId) : null;
     const prefix = normalizePrefix(guildPrefix ?? undefined, DEFAULT_PREFIX);
     if (!prefix) return;
+    message.content = moveQuoteAfterPrompt(message.content, prefix);
 
     const isMentionPrefix = mentionPrefixRegex
       ? mentionPrefixRegex.test(message.content)

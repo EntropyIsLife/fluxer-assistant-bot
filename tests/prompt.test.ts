@@ -3,8 +3,10 @@ import { askAi, type ChatMessage, stripThinking } from "../src/aiClient.js";
 import { execute } from "../src/commands/prompt.js";
 import {
   buildMessages,
+  describeMessage,
   formatAnswer,
   MAX_CONTEXT_CHARS,
+  moveQuoteAfterPrompt,
   stripCommand,
   stripFooter,
 } from "../src/promptContext.js";
@@ -205,4 +207,40 @@ test("!prompt model looks up the model instead of asking the AI", async () => {
   });
   expect(showTyping).not.toHaveBeenCalled();
   expect(getQueueDenial("model-user")).toBeNull();
+});
+
+test("reads quote boxes, forwards and attachments", () => {
+  expect(describeMessage({ content: "plain" })).toBe("plain");
+  expect(
+    describeMessage({
+      content: "Reminder",
+      embeds: [{ author: { name: "Bob" }, description: "buy milk" }],
+    }),
+  ).toBe("Reminder\nBob\nbuy milk");
+  for (const snapshot of [
+    { content: "fwd" },
+    { message: { content: "fwd" } },
+  ]) {
+    expect(
+      describeMessage({ content: "", message_snapshots: [snapshot] }),
+    ).toBe("[forwarded message]\nfwd");
+  }
+  expect(
+    describeMessage({ content: "", attachments: [{ filename: "cat.png" }] }),
+  ).toContain("cat.png");
+});
+
+test("quoted text above the command becomes part of the question", () => {
+  const moved = moveQuoteAfterPrompt("> a\n> b\n!prompt is this true?", "!");
+  expect(moved).toBe("!prompt > a\n> b\n\nis this true?");
+  expect(stripCommand(moved)).toBe("> a\n> b\n\nis this true?");
+  expect(moveQuoteAfterPrompt("> a\n\n!prompt", "!")).toBe("!prompt > a");
+  for (const text of [
+    "> a\nhello",
+    "> a\n!purge 5",
+    "> !prompt x",
+    "!prompt x",
+  ]) {
+    expect(moveQuoteAfterPrompt(text, "!")).toBe(text);
+  }
 });

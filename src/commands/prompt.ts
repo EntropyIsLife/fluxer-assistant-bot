@@ -8,8 +8,10 @@ import { AI_BASE_URL } from "../config.js";
 import {
   buildMessages,
   type ChainMessage,
+  describeMessage,
   formatAnswer,
   MAX_CHAIN_MESSAGES,
+  type QuotedMessage,
   stripCommand,
 } from "../promptContext.js";
 import { getQueueDenial, runQueued } from "../promptQueue.js";
@@ -58,7 +60,7 @@ async function loadReplyChain(
     try {
       const item = await client.api.channels.getMessage(channelId, nextId);
       chain.push({
-        content: item.content,
+        content: describeMessage(item as QuotedMessage),
         authorId: item.author.id,
         authorName: item.author.global_name || item.author.username,
       });

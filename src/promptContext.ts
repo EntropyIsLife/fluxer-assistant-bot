@@ -10,6 +10,63 @@ export interface ChainMessage {
   authorName: string;
 }
 
+interface MessageBody {
+  content?: string | null;
+  embeds?: {
+    author?: { name?: string } | null;
+    title?: string | null;
+    description?: string | null;
+    fields?: { name: string; value: string }[] | null;
+  }[];
+  attachments?: { filename?: string }[];
+}
+
+export interface QuotedMessage extends MessageBody {
+  /** The text of a forwarded message, either wrapped in `message` or not. */
+  message_snapshots?: (MessageBody & { message?: MessageBody })[];
+}
+
+function describeBody(body: MessageBody): string[] {
+  return [
+    body.content,
+    ...(body.embeds ?? []).flatMap((embed) => [
+      embed.author?.name,
+      embed.title,
+      embed.description,
+      ...(embed.fields ?? []).map((field) => `${field.name}: ${field.value}`),
+    ]),
+    ...(body.attachments ?? []).map(
+      (file) => `[attached file, not visible to you: ${file.filename}]`,
+    ),
+  ].filter((part): part is string => Boolean(part?.trim()));
+}
+
+/** Everything readable in a message, including quote boxes and forwards. */
+export function describeMessage(message: QuotedMessage): string {
+  const forwarded = (message.message_snapshots ?? []).flatMap((snapshot) =>
+    describeBody(snapshot.message ?? snapshot),
+  );
+  return [
+    ...describeBody(message),
+    ...(forwarded.length > 0 ? ["[forwarded message]", ...forwarded] : []),
+  ].join("\n");
+}
+
+/**
+ * Lets people put "> quoted text" above "!prompt question". Returns the message
+ * with the command first, or unchanged if it isn't written that way.
+ */
+export function moveQuoteAfterPrompt(content: string, prefix: string): string {
+  const quote = /^(?:>[^\n]*\n\s*)+/.exec(content)?.[0];
+  if (!quote) return content;
+  const rest = content.slice(quote.length);
+  if (!rest.startsWith(prefix)) return content;
+  const command = /^\s*prompt(?:\s+|$)/.exec(rest.slice(prefix.length))?.[0];
+  if (!command) return content;
+  const question = rest.slice(prefix.length + command.length);
+  return `${prefix}prompt ${quote.trim()}\n\n${question}`.trim();
+}
+
 /** The question without "!prompt" (or a mention) in front, line breaks kept. */
 export function stripCommand(content: string): string {
   return content.replace(/^(?:<@!?\d+>\s*|\S{1,10}?\s*)prompt(?:\s+|$)/, "");
