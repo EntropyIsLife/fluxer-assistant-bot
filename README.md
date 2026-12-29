@@ -14,7 +14,10 @@ Fluxer is a Discord-compatible community platform. This repo contains a small bo
 -  !remind list — View upcoming reminders in the channel.
 -  !remind cancel <id> — Cancel one of your reminders. Admins can cancel any.
 -  !insult — Generate a random insult. Can be used in a server channel or DM.
--  !pasta — Post a random copypasta from Reddit. Can be used in a server channel or DM.
+-  !pasta — Post a random copypasta from the server's own list. Server only.
+-  !pasta add — Use as a reply to save that message to the list.
+-  !pasta list — See what's saved.
+-  !pasta remove <id> — Remove one you added. Admins can remove any.
 -  !purge <number> — Delete the specified number of messages from the channel (max 100). Admins only.
 
 `!addrole`, `!purge`, `!setprefix`, `!resetprefix`, `!sync`, `!syncstatus` and `!stop` are limited to server admins. The list is in `src/adminCommands.ts`; add any new command there if it changes the server or deletes things.

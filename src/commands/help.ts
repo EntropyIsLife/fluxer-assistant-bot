@@ -24,7 +24,10 @@ export const execute: Command["execute"] = async (
     "> `!remind list` — View upcoming reminders in this channel.\n" +
     "> `!remind cancel <id>` — Cancel one of yours (admins can cancel any).\n\n" +
     "`!insult` — Generate a random insult. Can be used in a server channel or DM.\n\n" +
-    "`!pasta` — Post a random copypasta from Reddit. Can be used in a server channel or DM.\n\n" +
+    "`!pasta` — Post a random copypasta from this server's own list. Server only.\n" +
+    "> Reply to a message with `!pasta add` — Save it to the list.\n" +
+    "> `!pasta list` — See what's saved.\n" +
+    "> `!pasta remove <id>` — Remove one you added (admins can remove any).\n\n" +
     "`!purge <number>` — Delete the specified number of messages from the channel (max 100). Admins only.\n" +
     "> `!purge all` — Delete **all** messages in the channel (requires double confirmation). Admins only.\n\n" +
     "`!coinflip` — Flip a coin. Can be used in a server channel or DM.\n\n" +
