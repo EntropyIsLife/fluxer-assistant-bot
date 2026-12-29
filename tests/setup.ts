@@ -6,3 +6,5 @@ process.env.API_BASE_URL = "http://fluxer.invalid/api";
 process.env.DATABASE_URL = "postgresql://test:test@db.invalid:5432/test";
 process.env.COMMAND_PREFIX = "!";
 process.env.INSTANCE_ID = "";
+process.env.AI_BASE_URL = "http://ai.invalid/v1";
+process.env.AI_API_KEY = "";

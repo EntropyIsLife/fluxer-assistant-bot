@@ -18,6 +18,7 @@ Fluxer is a Discord-compatible community platform. This repo contains a small bo
 -  !pasta add — Use as a reply to save that message to the list.
 -  !pasta list — See what's saved.
 -  !pasta remove <id> — Remove one you added. Admins can remove any.
+-  !prompt <question> — Ask a local AI running in LM Studio. Use it as a reply to include that message, or to continue from an answer. Only the question and the messages in that reply chain are sent. Uses whichever model is loaded.
 -  !purge <number> — Delete the specified number of messages from the channel (max 100). Admins only.
 
 `!addrole`, `!purge`, `!setprefix`, `!resetprefix`, `!sync`, `!syncstatus` and `!stop` are limited to server admins. The list is in `src/adminCommands.ts`; add any new command there if it changes the server or deletes things.
@@ -52,6 +53,8 @@ Create a `.env` file based on `.env.example`.
 | `PREFIX_CACHE_TTL_SECONDS` | No | Cache TTL (seconds) for per-guild prefixes (default 300) |
 | `API_BASE_URL` | Yes, for Fluxer | API address without the version, e.g. `https://chat.example.com/api` |
 | `FLUXER_LOCAL_DOMAIN` | No | Your Fluxer domain, if Fluxer runs on the same machine as the bot |
+| `AI_BASE_URL` | For `!prompt` | LM Studio address, e.g. `http://192.168.0.10:1234/v1`. The bot must be able to reach it over the network |
+| `AI_API_KEY` | No | LM Studio API token, if you turned on authentication there |
 
 ## Server Updater
 

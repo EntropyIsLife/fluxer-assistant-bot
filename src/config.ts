@@ -64,3 +64,9 @@ if (PEERS.size === 0) {
     PEERS.set(peerId, { apiBaseUrl: url, botToken: token, apiVersion: "1" });
   }
 }
+
+// ── Local AI (!prompt) ──────────────────────────────────────────────
+// LM Studio's OpenAI-compatible address, e.g. http://192.168.0.10:1234/v1
+export const AI_BASE_URL = (process.env.AI_BASE_URL || "").replace(/\/+$/, "");
+/** Only needed if authentication is turned on in LM Studio. */
+export const AI_API_KEY = process.env.AI_API_KEY || "";
