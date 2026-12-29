@@ -1,0 +1,12 @@
+node_modules/
+dist/
+# Secrets: ignore every env file except the examples
+.env*
+*.env
+!.env.example*
+__pycache__/
+*.tar.zst
+.DS_Store
+npm-debug.log*
+bun.lockb
+coverage/

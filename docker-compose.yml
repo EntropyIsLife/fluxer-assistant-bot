@@ -1,0 +1,32 @@
+services:
+  fluxer-bot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: fluxer-bot
+    restart: unless-stopped
+    command: ["sh", "-c", "bunx prisma migrate deploy && bun src/index.ts"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    extra_hosts:
+      # When Fluxer runs on this same machine, reach its domain directly instead
+      # of through the public IP (which needs NAT reflection on the router).
+      - "${FLUXER_LOCAL_DOMAIN:-fluxer.invalid}:host-gateway"
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: fluxer-postgres
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  postgres_data:

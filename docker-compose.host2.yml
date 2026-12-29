@@ -1,0 +1,18 @@
+services:
+  fluxer-bot-host2:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: fluxer-bot-host2
+    restart: unless-stopped
+    command: ["sh", "-c", "bunx prisma migrate deploy && bun src/index.ts"]
+    env_file:
+      - .env.host2
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - fluxer-bot_default
+
+networks:
+  fluxer-bot_default:
+    external: true

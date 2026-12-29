@@ -1,0 +1,7 @@
+[Unit]
+Description=Update Fluxer and announce it
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I %h/fluxer-updater/fluxer_update.py
+TimeoutStartSec=3h

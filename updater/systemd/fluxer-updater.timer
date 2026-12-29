@@ -1,0 +1,10 @@
+[Unit]
+Description=Nightly Fluxer update check
+
+[Timer]
+# One hour after Fluxer's own 10:00 UTC backup
+OnCalendar=*-*-* 11:00:00 UTC
+Persistent=false
+
+[Install]
+WantedBy=timers.target
