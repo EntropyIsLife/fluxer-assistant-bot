@@ -4,11 +4,13 @@ import {
   getUserReminders,
 } from "../data/reminders.js";
 import { parseTime } from "../parseTime.js";
+import {
+  MAX_ACTIVE_REMINDERS,
+  MAX_DURATION_MS,
+  MAX_MESSAGE_LENGTH,
+  MIN_DURATION_MS,
+} from "../reminderLimits.js";
 import type { Command } from "../types/command.js";
-
-const MAX_DURATION_MS = 365 * 24 * 60 * 60 * 1000; // 1 year
-const MAX_MESSAGE_LENGTH = 512;
-const MAX_ACTIVE_REMINDERS = 25;
 
 export const name: Command["name"] = "remindme";
 
@@ -36,11 +38,13 @@ export const execute: Command["execute"] = async (
       const timestamp = Math.floor(r.remindAt.getTime() / 1000);
       const preview =
         r.message.length > 60 ? `${r.message.slice(0, 57)}...` : r.message;
-      return `**${i + 1}.** (ID: ${r.id}) <t:${timestamp}:R> — ${preview}`;
+      const place = r.inChannel ? ` (in <#${r.channelId}>)` : "";
+      return `**${i + 1}.** (ID: ${r.id}) <t:${timestamp}:R>${place} — ${preview || "(quoted message)"}`;
     });
 
     await client.api.channels.createMessage(message.channel_id, {
       content: `**Your Reminders**\n\n${lines.join("\n")}`,
+      allowed_mentions: { parse: [] },
     });
     return;
   }
@@ -94,7 +98,7 @@ export const execute: Command["execute"] = async (
     return;
   }
 
-  if (durationMs < 30_000) {
+  if (durationMs < MIN_DURATION_MS) {
     await client.api.channels.createMessage(message.channel_id, {
       content: "Reminders must be at least **30 seconds** in the future.",
     });

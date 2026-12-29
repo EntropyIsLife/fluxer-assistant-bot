@@ -20,6 +20,9 @@ export const execute: Command["execute"] = async (
     "> `!remindme 2h check the oven` — 2 hours\n" +
     "> `!remindme 1d12h submit report` — 1 day and 12 hours\n" +
     "> `!remindme 1w review PR` — 1 week\n\n" +
+    "`!remind <time> <message>` — Like `!remindme`, but posts the reminder in this channel for everyone. Reply to a message with it to quote that message. Server only.\n" +
+    "> `!remind list` — View upcoming reminders in this channel.\n" +
+    "> `!remind cancel <id>` — Cancel one of yours (admins can cancel any).\n\n" +
     "`!insult` — Generate a random insult. Can be used in a server channel or DM.\n\n" +
     "`!pasta` — Post a random copypasta from Reddit. Can be used in a server channel or DM.\n\n" +
     "`!purge <number>` — Delete the specified number of messages from the channel (max 100). Admins only.\n" +

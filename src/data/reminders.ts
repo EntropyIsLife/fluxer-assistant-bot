@@ -6,6 +6,8 @@ export async function createReminder(input: {
   guildId?: string;
   message: string;
   remindAt: Date;
+  inChannel?: boolean;
+  quotedMessageId?: string;
 }) {
   return prisma.reminder.create({ data: input });
 }
@@ -38,4 +40,32 @@ export async function cancelReminder(id: number, userId: string) {
     where: { id },
     data: { fired: true },
   });
+}
+
+/** Upcoming !remind reminders in a channel, from anyone. */
+export async function getChannelReminders(channelId: string) {
+  return prisma.reminder.findMany({
+    where: { channelId, inChannel: true, fired: false },
+    orderBy: { remindAt: "asc" },
+    take: 20,
+  });
+}
+
+/** Cancels a !remind reminder in a server. Pass userId to allow only their own. */
+export async function cancelChannelReminder(
+  id: number,
+  guildId: string,
+  userId?: string,
+): Promise<boolean> {
+  const { count } = await prisma.reminder.updateMany({
+    where: {
+      id,
+      guildId,
+      inChannel: true,
+      fired: false,
+      ...(userId ? { userId } : {}),
+    },
+    data: { fired: true },
+  });
+  return count > 0;
 }

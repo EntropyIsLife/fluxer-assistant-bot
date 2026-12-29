@@ -45,6 +45,31 @@ export function parseTime(input: string): number | null {
   return matched ? totalMs : null;
 }
 
+const LEADING_TIME_REGEX =
+  /^\s*(\d+)\s*(seconds?|secs?|s|minutes?|mins?|m|hours?|hrs?|h|days?|d|weeks?|w)(?=\d|\s|$)/i;
+
+/**
+ * Reads a duration from the start of the text only, and returns the rest
+ * untouched, so "2h buy 3 sandwiches" is 2 hours and "buy 3 sandwiches".
+ */
+export function parseLeadingTime(
+  input: string,
+): { durationMs: number; rest: string } | null {
+  let rest = input;
+  let durationMs = 0;
+  let matched = false;
+  for (;;) {
+    const match = rest.match(LEADING_TIME_REGEX);
+    if (!match) break;
+    const unit = match[2].toLowerCase();
+    const seconds = UNIT_SECONDS[unit] ?? UNIT_SECONDS[unit.replace(/s$/, "")];
+    durationMs += Number(match[1]) * seconds * 1000;
+    rest = rest.slice(match[0].length);
+    matched = true;
+  }
+  return matched ? { durationMs, rest: rest.trim() } : null;
+}
+
 /**
  * Returns a human-readable string for a duration in milliseconds.
  */

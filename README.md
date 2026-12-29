@@ -10,6 +10,9 @@ Fluxer is a Discord-compatible community platform. This repo contains a small bo
 -  !remindme <time> <message> — Set a reminder. The <time> field accepts units like s (seconds), m (minutes), h (hours), d (days), and w (weeks). You can combine them together.
 -  !remindme list — View your active reminders.
 -  !remindme cancel <id> — Cancel a reminder by its ID (shown when created or in !remindme list).
+-  !remind <time> <message> — Like !remindme, but posts the reminder in the channel for everyone. Use it as a reply to quote that message in the reminder. Server only.
+-  !remind list — View upcoming reminders in the channel.
+-  !remind cancel <id> — Cancel one of your reminders. Admins can cancel any.
 -  !insult — Generate a random insult. Can be used in a server channel or DM.
 -  !pasta — Post a random copypasta from Reddit. Can be used in a server channel or DM.
 -  !purge <number> — Delete the specified number of messages from the channel (max 100). Admins only.

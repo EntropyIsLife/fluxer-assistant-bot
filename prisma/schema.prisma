@@ -55,14 +55,16 @@ model PollVote {
 }
 
 model Reminder {
-  id        Int      @id @default(autoincrement())
-  userId    String
-  channelId String
-  guildId   String?
-  message   String
-  remindAt  DateTime
-  fired     Boolean  @default(false)
-  createdAt DateTime @default(now())
+  id              Int      @id @default(autoincrement())
+  userId          String
+  channelId       String
+  guildId         String?
+  message         String
+  remindAt        DateTime
+  fired           Boolean  @default(false)
+  inChannel       Boolean  @default(false) // true: !remind (posted in the channel), false: !remindme (DM)
+  quotedMessageId String?  // Message the !remind command replied to
+  createdAt       DateTime @default(now())
 
   @@index([fired, remindAt])
   @@index([userId])

@@ -16,6 +16,7 @@ export type MessageCreatePayload = {
     roles?: string[];
   };
   message_reference?: {
+    type?: number;
     message_id?: string;
   };
 };
