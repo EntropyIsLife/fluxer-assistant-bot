@@ -18,7 +18,8 @@ Fluxer is a Discord-compatible community platform. This repo contains a small bo
 -  !pasta add — Use as a reply to save that message to the list.
 -  !pasta list — See what's saved.
 -  !pasta remove <id> — Remove one you added. Admins can remove any.
--  !prompt <question> — Ask a local AI running in LM Studio. Use it as a reply to include that message, or to continue from an answer. Only the question and the messages in that reply chain are sent. Uses whichever model is loaded.
+-  !prompt <question> — Ask a local AI running in LM Studio. Use it as a reply to include that message, or to continue from an answer. Only the question and the messages in that reply chain are sent. Uses whichever model is loaded, and shows its name and the tokens used under each answer.
+-  !prompt model — See which model is running.
 -  !purge <number> — Delete the specified number of messages from the channel (max 100). Admins only.
 
 `!addrole`, `!purge`, `!setprefix`, `!resetprefix`, `!sync`, `!syncstatus` and `!stop` are limited to server admins. The list is in `src/adminCommands.ts`; add any new command there if it changes the server or deletes things.

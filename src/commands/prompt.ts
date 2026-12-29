@@ -1,8 +1,14 @@
-import { AiError, type AiErrorReason, askAi } from "../aiClient.js";
+import {
+  AiError,
+  type AiErrorReason,
+  askAi,
+  getLoadedModel,
+} from "../aiClient.js";
 import { AI_BASE_URL } from "../config.js";
 import {
   buildMessages,
   type ChainMessage,
+  formatAnswer,
   MAX_CHAIN_MESSAGES,
   stripCommand,
 } from "../promptContext.js";
@@ -17,7 +23,8 @@ export const name: Command["name"] = "prompt";
 const USAGE =
   "**Usage:**\n" +
   "`!prompt <question>` — Ask the AI something\n" +
-  "Reply to a message with `!prompt <question>` to ask about it, or to one of the AI's answers to continue the conversation";
+  "Reply to a message with `!prompt <question>` to ask about it, or to one of the AI's answers to continue the conversation\n" +
+  "`!prompt model` — See which model is running";
 
 const ERROR_TEXT: Record<AiErrorReason, string> = {
   offline: "The AI is offline right now. Please try again later.",
@@ -25,6 +32,12 @@ const ERROR_TEXT: Record<AiErrorReason, string> = {
   timeout: "The AI took too long to answer, so I stopped waiting.",
   failed: "The AI couldn't answer that. Please try again later.",
 };
+
+function errorText(error: unknown): string {
+  return error instanceof AiError
+    ? ERROR_TEXT[error.reason]
+    : "Something went wrong. Please try again later.";
+}
 
 let botId: string | undefined;
 
@@ -104,6 +117,16 @@ export const execute: Command["execute"] = async (
     return;
   }
 
+  if (args.length === 1 && args[0]?.toLowerCase() === "model") {
+    try {
+      await say(`Running model: \`${await getLoadedModel()}\``);
+    } catch (error) {
+      console.error("Failed to look up the AI model:", error);
+      await say(errorText(error));
+    }
+    return;
+  }
+
   const reference = message.message_reference;
   const repliedToId = reference?.type ? undefined : reference?.message_id;
   const question = args.length > 0 ? stripCommand(message.content).trim() : "";
@@ -151,14 +174,10 @@ export const execute: Command["execute"] = async (
         ),
       );
     });
-    await reply(answer);
+    await reply(formatAnswer(answer));
   } catch (error) {
     console.error("Failed to run prompt command:", error);
-    await say(
-      error instanceof AiError
-        ? ERROR_TEXT[error.reason]
-        : "Something went wrong. Please try again later.",
-    );
+    await say(errorText(error));
   } finally {
     stopTyping();
   }

@@ -1,4 +1,4 @@
-import type { ChatMessage } from "./aiClient.js";
+import type { AiAnswer, ChatMessage } from "./aiClient.js";
 
 export const MAX_CHAIN_MESSAGES = 10;
 /** Kept small because models are often loaded with a short memory. */
@@ -13,6 +13,20 @@ export interface ChainMessage {
 /** The question without "!prompt" (or a mention) in front, line breaks kept. */
 export function stripCommand(content: string): string {
   return content.replace(/^(?:<@!?\d+>\s*|\S{1,10}?\s*)prompt(?:\s+|$)/, "");
+}
+
+/** The answer as posted, with the model and token count underneath. */
+export function formatAnswer({ text, model, tokens }: AiAnswer): string {
+  const count = (n: number) => n.toLocaleString("en-US");
+  const usage = tokens
+    ? ` · ${count(tokens.input + tokens.output)} tokens (${count(tokens.input)} in, ${count(tokens.output)} out)`
+    : "";
+  return `${text}\n\n-# Answered by: ${model}${usage}`;
+}
+
+/** Removes that line again, so the AI doesn't start copying it. */
+export function stripFooter(content: string): string {
+  return content.replace(/\s*\n-# Answered by: [^\n]*$/, "");
 }
 
 /**
@@ -31,7 +45,9 @@ export function buildMessages(
   for (const item of chain) {
     if (budget <= 0) break;
     const isBot = item.authorId === botId;
-    const text = (isBot ? item.content : stripCommand(item.content)).trim();
+    const text = (
+      isBot ? stripFooter(item.content) : stripCommand(item.content)
+    ).trim();
     if (!text) continue;
     const kept = text.length > budget ? `${text.slice(0, budget)}…` : text;
     budget -= kept.length;

@@ -3,8 +3,10 @@ import { askAi, type ChatMessage, stripThinking } from "../src/aiClient.js";
 import { execute } from "../src/commands/prompt.js";
 import {
   buildMessages,
+  formatAnswer,
   MAX_CONTEXT_CHARS,
   stripCommand,
+  stripFooter,
 } from "../src/promptContext.js";
 import { getQueueDenial, runQueued } from "../src/promptQueue.js";
 import type { BotClient } from "../src/types/command.js";
@@ -27,7 +29,10 @@ const server = Bun.serve({
       });
     }
     asked.push((await request.json()) as (typeof asked)[number]);
-    return Response.json({ choices: [{ message: { content: answer } }] });
+    return Response.json({
+      choices: [{ message: { content: answer } }],
+      usage: { prompt_tokens: 1200, completion_tokens: 34 },
+    });
   },
 });
 const url = `http://127.0.0.1:${server.port}/v1`;
@@ -53,7 +58,11 @@ const bot = (content: string) => ({
 
 test("uses the loaded chat model and hides its thinking", async () => {
   answer = "<think>hmm</think>\n\nHi";
-  expect(await askAi([{ role: "user", content: "yo" }], url)).toBe("Hi");
+  expect(await askAi([{ role: "user", content: "yo" }], url)).toEqual({
+    text: "Hi",
+    model: "mine",
+    tokens: { input: 1200, output: 34 },
+  });
   expect(asked[0]?.model).toBe("mine");
 });
 
@@ -155,4 +164,45 @@ test("an unreachable AI gives a clear message without pings", async () => {
     content: "The AI is offline right now. Please try again later.",
     allowed_mentions: { parse: [] },
   });
+});
+
+test("footer shows model and tokens, and is hidden from the AI", () => {
+  const posted = formatAnswer({
+    text: "Hi\nthere",
+    model: "mine",
+    tokens: { input: 1200, output: 34 },
+  });
+  expect(posted).toBe(
+    "Hi\nthere\n\n-# Answered by: mine · 1,234 tokens (1,200 in, 34 out)",
+  );
+  expect(stripFooter(posted)).toBe("Hi\nthere");
+  expect(formatAnswer({ text: "Hi", model: "mine" })).toBe(
+    "Hi\n\n-# Answered by: mine",
+  );
+  const messages = buildMessages("sys", [bot(posted)], person("Q"), "99");
+  expect(JSON.stringify(messages)).not.toContain("Answered by");
+});
+
+test("!prompt model looks up the model instead of asking the AI", async () => {
+  const createMessage = mock(async (..._args: unknown[]) => undefined);
+  const showTyping = mock(async () => undefined);
+  const client = {
+    api: { channels: { createMessage, showTyping } },
+  } as unknown as BotClient;
+  await execute(
+    client,
+    {
+      id: "m1",
+      channel_id: "c1",
+      content: "!prompt model",
+      author: { id: "model-user" },
+    },
+    ["model"],
+  );
+  // The test address is unreachable, so the lookup reports that.
+  expect(createMessage.mock.calls[0]?.[1]).toMatchObject({
+    content: "The AI is offline right now. Please try again later.",
+  });
+  expect(showTyping).not.toHaveBeenCalled();
+  expect(getQueueDenial("model-user")).toBeNull();
 });

@@ -8,6 +8,13 @@ export interface ChatMessage {
   content: string;
 }
 
+export interface AiAnswer {
+  text: string;
+  model: string;
+  /** Missing if LM Studio didn't report it. */
+  tokens?: { input: number; output: number };
+}
+
 export type AiErrorReason = "offline" | "no-model" | "timeout" | "failed";
 
 export class AiError extends Error {
@@ -37,7 +44,7 @@ async function readJson(response: Response): Promise<unknown> {
  * The model that is loaded in LM Studio right now. Asking for any other model
  * could make LM Studio load it, so never guess a name.
  */
-async function getLoadedModel(baseUrl: string): Promise<string> {
+export async function getLoadedModel(baseUrl = AI_BASE_URL): Promise<string> {
   let response: Response;
   try {
     response = await fetch(new URL("/api/v1/models", baseUrl), {
@@ -69,7 +76,7 @@ export function stripThinking(text: string): string {
 export async function askAi(
   messages: ChatMessage[],
   baseUrl = AI_BASE_URL,
-): Promise<string> {
+): Promise<AiAnswer> {
   const model = await getLoadedModel(baseUrl);
   try {
     const response = await fetch(`${baseUrl}/chat/completions`, {
@@ -80,10 +87,20 @@ export async function askAi(
     });
     const data = (await readJson(response)) as {
       choices?: { message?: { content?: string | null } }[];
+      usage?: { prompt_tokens?: number; completion_tokens?: number };
     };
-    const answer = stripThinking(data.choices?.[0]?.message?.content ?? "");
-    if (!answer) throw new AiError("failed", "The model gave an empty answer");
-    return answer;
+    const text = stripThinking(data.choices?.[0]?.message?.content ?? "");
+    if (!text) throw new AiError("failed", "The model gave an empty answer");
+    const input = data.usage?.prompt_tokens;
+    const output = data.usage?.completion_tokens;
+    return {
+      text,
+      model,
+      tokens:
+        input !== undefined && output !== undefined
+          ? { input, output }
+          : undefined,
+    };
   } catch (error) {
     if (error instanceof AiError) throw error;
     const timedOut = (error as Error | null)?.name === "TimeoutError";
