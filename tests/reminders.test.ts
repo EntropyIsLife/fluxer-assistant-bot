@@ -1,4 +1,5 @@
 import { beforeEach, expect, mock, test } from "bun:test";
+import { mockModule } from "./mockModule.js";
 
 type Row = Record<string, unknown>;
 const createReminder = mock(async (_input: Row) => ({ id: 7 }));
@@ -9,7 +10,7 @@ const cancelChannelReminder = mock(
 );
 const getDueReminders = mock(async (): Promise<Row[]> => []);
 const markReminderFired = mock(async (_id: number) => undefined);
-mock.module("../src/data/reminders.js", () => ({
+await mockModule("data/reminders.js", {
   createReminder,
   getUserReminders,
   getChannelReminders,
@@ -17,7 +18,7 @@ mock.module("../src/data/reminders.js", () => ({
   cancelReminder: mock(async () => null),
   getDueReminders,
   markReminderFired,
-}));
+});
 
 const { execute } = await import("../src/commands/remind.js");
 const { execute: remindme } = await import("../src/commands/remindme.js");

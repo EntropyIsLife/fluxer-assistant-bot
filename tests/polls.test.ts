@@ -1,17 +1,18 @@
 import { beforeEach, expect, mock, test } from "bun:test";
+import { mockModule } from "./mockModule.js";
 
 const createPoll = mock(async (_input: unknown) => ({ id: "p1" }));
 const setPollMessageId = mock(async () => undefined);
 const findOpenPoll = mock(async (_filter: unknown): Promise<unknown> => null);
 const closePoll = mock(async () => true);
 const getVoteCounts = mock(async () => ({ counts: [2, 1], total: 3 }));
-mock.module("../src/data/polls.js", () => ({
+await mockModule("data/polls.js", {
   createPoll,
   setPollMessageId,
   findOpenPoll,
   closePoll,
   getVoteCounts,
-}));
+});
 
 const { handlePollDM } = await import("../src/pollDmHandler.js");
 const { execute: closepoll } = await import("../src/commands/closepoll.js");

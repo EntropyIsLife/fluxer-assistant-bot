@@ -2,12 +2,13 @@ import { beforeAll, beforeEach, expect, mock, test } from "bun:test";
 import { normalizePrefix } from "../../src/prefix.js";
 import type { MessageCreatePayload } from "../../src/types/command.js";
 import { createMessagePayload, createMockClient } from "../helpers.js";
+import { mockModule } from "../mockModule.js";
 
 const getGuildPrefix = mock(async () => "?");
 
-mock.module("../../src/data/guildSettings.js", () => ({
+await mockModule("data/guildSettings.js", {
   getGuildPrefix,
-}));
+});
 
 const DEFAULT_PREFIX = normalizePrefix(process.env.COMMAND_PREFIX, "!");
 let execute: (

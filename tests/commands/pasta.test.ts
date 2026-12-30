@@ -1,4 +1,5 @@
 import { beforeEach, expect, mock, test } from "bun:test";
+import { mockModule } from "../mockModule.js";
 
 type Row = { id: number; content: string; addedBy: string };
 const addPasta = mock(async (_input: unknown) => ({ id: 5 }));
@@ -9,14 +10,14 @@ const listPastas = mock(async (): Promise<Row[]> => []);
 const removePasta = mock(
   async (_id: number, _guild: string, _by?: string) => true,
 );
-mock.module("../../src/data/pastas.js", () => ({
+await mockModule("data/pastas.js", {
   addPasta,
   findPasta,
   countPastas,
   getRandomPasta,
   listPastas,
   removePasta,
-}));
+});
 
 const { execute } = await import("../../src/commands/pasta.js");
 

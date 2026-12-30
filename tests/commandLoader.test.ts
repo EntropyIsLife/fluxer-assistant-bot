@@ -1,20 +1,5 @@
-import { expect, mock, test } from "bun:test";
+import { expect, test } from "bun:test";
 import { loadCommands } from "../src/commandLoader.js";
-
-const getGuildPrefix = mock(async () => null);
-const setGuildPrefix = mock(async () => undefined);
-const clearGuildPrefix = mock(async () => undefined);
-const isGuildAdmin = mock(async () => true);
-
-mock.module("../src/data/guildSettings.js", () => ({
-  getGuildPrefix,
-  setGuildPrefix,
-  clearGuildPrefix,
-}));
-
-mock.module("../src/permissions.js", () => ({
-  isGuildAdmin,
-}));
 
 test("loadCommands loads known commands", async () => {
   const commands = await loadCommands();

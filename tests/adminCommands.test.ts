@@ -1,4 +1,5 @@
 import { beforeEach, expect, mock, test } from "bun:test";
+import { mockModule } from "./mockModule.js";
 
 const recordCommandInvocation = mock(async () => undefined);
 const ran: string[] = [];
@@ -25,18 +26,18 @@ const { ADMIN_COMMANDS, getCommandDenial } = await import(
 const { loadCommands } = await import("../src/commandLoader.js");
 const realCommands = await loadCommands();
 
-mock.module("../src/commandLoader.js", () => ({
+await mockModule("commandLoader.js", {
   loadCommands: async () =>
     new Map([...ADMIN_ONLY, ...OPEN].map((n) => [n, fakeCommand(n)])),
-}));
-mock.module("../src/data/commandInvocations.js", () => ({
+});
+await mockModule("data/commandInvocations.js", {
   recordCommandInvocation,
-}));
-mock.module("../src/data/guildSettings.js", () => ({
+});
+await mockModule("data/guildSettings.js", {
   getGuildPrefix: async () => null,
   setGuildPrefix: async () => undefined,
   clearGuildPrefix: async () => undefined,
-}));
+});
 const { registerHandlers } = await import("../src/handlers.js");
 
 import type { BotClient } from "../src/types/command.js";

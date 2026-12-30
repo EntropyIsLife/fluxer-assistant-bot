@@ -2,17 +2,18 @@ import { beforeAll, beforeEach, expect, mock, test } from "bun:test";
 import { normalizePrefix } from "../../src/prefix.js";
 import type { MessageCreatePayload } from "../../src/types/command.js";
 import { createMessagePayload, createMockClient } from "../helpers.js";
+import { mockModule } from "../mockModule.js";
 
 const setGuildPrefix = mock(async () => undefined);
 const isGuildAdmin = mock(async () => true);
 
-mock.module("../../src/data/guildSettings.js", () => ({
+await mockModule("data/guildSettings.js", {
   setGuildPrefix,
-}));
+});
 
-mock.module("../../src/permissions.js", () => ({
+await mockModule("permissions.js", {
   isGuildAdmin,
-}));
+});
 
 const DEFAULT_PREFIX = normalizePrefix(process.env.COMMAND_PREFIX, "!");
 let execute: (
