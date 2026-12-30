@@ -67,8 +67,12 @@ def load_config(path):
     return cfg
 
 
-def post(url, text, resolve_ip="", attempts=5):
-    """Post through curl. The URL is a secret, so it goes in on stdin, not in argv."""
+def post(url, text, resolve_ip="", attempts=5, timeout=60, retry_wait=10):
+    """Post through curl. The URL is a secret, so it goes in on stdin, not in argv.
+
+    Never repeats a message that may already have been posted: a busy server can
+    save it and still answer too late.
+    """
     parts = urlsplit(url)
     if parts.scheme != "https" or not parts.hostname:
         raise UpdateError("webhook URL must start with https://")
@@ -84,17 +88,24 @@ def post(url, text, resolve_ip="", attempts=5):
     code = "000"
     for i in range(attempts):
         r = subprocess.run(
-            ["curl", "-sS", "-m", "20", "-o", "/dev/null", "-w", "%{http_code}", "-K", "-"],
+            ["curl", "-sS", "--connect-timeout", "15", "-m", str(timeout), "-o", "/dev/null",
+             "-w", "%{http_code} %{time_pretransfer}", "-K", "-"],
             input="\n".join(lines), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             universal_newlines=True,
         )
-        code = r.stdout.strip() or "000"
+        code, _, connected = r.stdout.strip().partition(" ")
+        code = code or "000"
+        # Connected but no answer (or the proxy gave up waiting for one)
+        sent = float((connected or "0").replace(",", ".")) > 0
+        if code == "504" or (code == "000" and sent):
+            log("webhook: no answer in time; it was probably posted, so not repeating it")
+            return
         if code.startswith("2"):
             return
         if code.startswith("4") and code != "429":
             break
         if i + 1 < attempts:
-            time.sleep(10)
+            time.sleep(retry_wait)
     raise UpdateError(f"webhook post failed (HTTP {code})")
 
 
